@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Removes the level 0 container and image, then cleans the training ground.
-# ./cleanup.sh          removes Docker resources, keeps training progress and answers
-# ./cleanup.sh --reset  also deletes training progress, answers and data
+# play.sh runs it:
+# ./play.sh cleanup          removes Docker resources, keeps progress and answers
+# ./play.sh cleanup --reset  also deletes boss progress and hints, training progress, answers and data
 set -uo pipefail
 cd "$(dirname "$0")"
 
@@ -13,4 +14,9 @@ if docker image inspect k8s-game/level-0 >/dev/null 2>&1; then
     docker rmi k8s-game/level-0 >/dev/null && echo "removed image k8s-game/level-0"
 fi
 
-./training/cleanup.sh "$@"
+if [ "${1:-}" = "--reset" ]; then
+    rm -f progress.txt
+    echo "reset boss progress and hints"
+fi
+
+../../1-training/internal/cleanup.sh "$@"

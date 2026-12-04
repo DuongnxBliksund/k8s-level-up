@@ -6,28 +6,38 @@
 # steps one at a time, 'step' shows the current step again ('step 3' jumps to step 3), 'try'
 # lists all steps, 'move' prints the whole move, 'check' leaves the shell and runs the check.
 # 'try 1' or 'move 1' shows an earlier move.
+# The shell opens in internal/work, the folder with the files the moves make you use.
+# ./play.sh cleanup [--reset] removes the training containers and image.
 set -uo pipefail
 cd "$(dirname "$0")"
 
 last=5
 ROOT=$PWD
+WORK=$ROOT/internal/work
+
+if [ "${1:-}" = cleanup ]; then
+    shift
+    exec ./internal/cleanup.sh "$@"
+fi
 start="${1:-}"
-if [ -n "$start" ] && ! [[ "$start" =~ ^[1-5]$ ]]; then
-    echo "usage: ./play.sh [move number 1-$last]"
+if [ $# -gt 1 ] || { [ -n "$start" ] && ! [[ "$start" =~ ^[1-5]$ ]]; }; then
+    echo "usage: ./play.sh [move number 1-$last]   play the moves"
+    echo "       ./play.sh cleanup [--reset]      remove the training containers and image"
     exit 2
 fi
+cd "$WORK"
 
 # --- Shared with the shell that play.sh opens (see shell_for) ---
 
-passed() { grep -q "^move $1 " "$ROOT/progress.txt" 2>/dev/null; }
+passed() { grep -q "^move $1 " "$ROOT/internal/progress.txt" 2>/dev/null; }
 
 xp() {
     local c
-    c=$(grep -c PASS "$ROOT/progress.txt" 2>/dev/null)
+    c=$(grep -c PASS "$ROOT/internal/progress.txt" 2>/dev/null)
     echo $(( ${c:-0} * 2 ))
 }
 
-title_of() { sed -n '1s/^# Move [0-9]*: //p' "$ROOT/moves/$1.md"; }
+title_of() { sed -n '1s/^# Move [0-9]*: //p' "$ROOT/internal/moves/$1.md"; }
 
 # section <move> <heading>: the text under that heading, without the blank lines around it
 section() {
@@ -35,7 +45,7 @@ section() {
         $0 == h { f = 1; next }
         f && /^## / { exit }
         f && (NF || c) { text[++c] = $0; if (NF) keep = c }
-        END { for (i = 1; i <= keep; i++) print text[i] }' "$ROOT/moves/$1.md"
+        END { for (i = 1; i <= keep; i++) print text[i] }' "$ROOT/internal/moves/$1.md"
 }
 
 # wrap [indent]: folds long lines at a space. Command lines (4 spaces in front) stay whole,
@@ -83,8 +93,8 @@ END {
     if (first) for (i = first; i <= keep; i++) if (owner[i] == k) print text[i]
 }'
 
-step_count() { awk -v k=0 "$STEP_AWK" "$ROOT/moves/$1.md"; }
-step_text() { awk -v k="$2" "$STEP_AWK" "$ROOT/moves/$1.md"; }
+step_count() { awk -v k=0 "$STEP_AWK" "$ROOT/internal/moves/$1.md"; }
+step_text() { awk -v k="$2" "$STEP_AWK" "$ROOT/internal/moves/$1.md"; }
 
 # map <current move> [note]: all moves, the passed ones ticked, an arrow on the current one
 map() {
@@ -96,7 +106,7 @@ map() {
         [ "$n" = "$1" ] && { mark='>'; note="<- you are here${2:+, $2}"; }
         printf '  [%s] %s. %-26s%s\n' "$mark" "$n" "$(title_of "$n")" "$note"
     done
-    echo "  [ ] boss: level 0, one folder up"
+    echo "  [ ] boss, in the folder 2-boss, after move $last"
 }
 
 # panel <move> <step>: where you are, what the task is and which commands there are
@@ -112,7 +122,7 @@ panel() {
     section "$1" Task | wrap 2 | sed 's/^/  /'
     echo
     echo "Folder: $PWD"
-    [ "$PWD" = "$ROOT" ] || echo "  The moves expect $ROOT. Go back with: cd $ROOT"
+    [ "$PWD" = "$WORK" ] || echo "  The moves expect $WORK. Go back with: cd $WORK"
     echo
     echo "  next    show the next step          try    list all steps of the move"
     echo "  back    show the step before        move   print the whole move"
@@ -134,14 +144,14 @@ next_move() {
 done_all() {
     echo
     echo "All $last moves passed. Go fight the boss:"
-    echo "  cd .. && cat README.md"
+    echo "  $(dirname "$ROOT")/2-boss/play.sh"
     exit 0
 }
 
 show() {
     echo
     echo "=================================================================="
-    cat "moves/$1.md"
+    cat "$ROOT/internal/moves/$1.md"
     echo "=================================================================="
 }
 
@@ -165,12 +175,12 @@ shell_for() {
     step=$(cat "$step_file")
     {
         echo "[ -f ~/.bashrc ] && . ~/.bashrc"
-        declare -p last ROOT STEP_AWK
+        declare -p last ROOT WORK STEP_AWK
         declare -f passed xp title_of section wrap step_count step_text map panel
         echo "MOVE_N=$1 STEPS=$(step_count "$1") STEP_FILE='$step_file'"
         cat <<'EOF'
-move() { cat "$ROOT/moves/${1:-$MOVE_N}.md"; }
-try() { awk '/^## Try/{f=1;next} /^## /{if(f)exit} f{print}' "$ROOT/moves/${1:-$MOVE_N}.md"; }
+move() { cat "$ROOT/internal/moves/${1:-$MOVE_N}.md"; }
+try() { awk '/^## Try/{f=1;next} /^## /{if(f)exit} f{print}' "$ROOT/internal/moves/${1:-$MOVE_N}.md"; }
 check() { exit; }
 where() { panel "$MOVE_N" "$STEP"; }
 set_step() {
@@ -238,7 +248,7 @@ enter "$n"
 while :; do
     shell_for "$n"
     echo
-    if ./check.sh "$n"; then
+    if "$ROOT/internal/check.sh" "$n"; then
         n=$((n + 1))
         [ "$n" -gt "$last" ] && done_all
         echo

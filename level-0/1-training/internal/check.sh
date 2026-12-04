@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Checks one training move: ./check.sh <1-5>
+# Checks one training move: internal/check.sh <1-5>. play.sh runs it when you type check.
+# It runs in internal/work, where the answers and the data folder are.
 set -uo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/work"
 n="${1:-}"
-[ -z "$n" ] && { echo "usage: ./check.sh <move number 1-5>"; exit 2; }
+[ -z "$n" ] && { echo "usage: internal/check.sh <move number 1-5>"; exit 2; }
 pass() {
     echo "PASS move $n: $1"
-    grep -q "^move $n " progress.txt 2>/dev/null || echo "move $n PASS $(date +%F)" >> progress.txt
-    echo "XP: $(( $(grep -c PASS progress.txt) * 2 )) / 10"
+    grep -q "^move $n " ../progress.txt 2>/dev/null || echo "move $n PASS $(date +%F)" >> ../progress.txt
+    echo "XP: $(( $(grep -c PASS ../progress.txt) * 2 )) / 10"
     exit 0
 }
 fail() { echo "FAIL move $n: $1"; exit 1; }

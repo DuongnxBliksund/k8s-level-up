@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Removes the training containers and image.
-# ./cleanup.sh          removes Docker resources, keeps your progress and answers
-# ./cleanup.sh --reset  also deletes progress.txt, answers/*.txt and data/visits.txt
+# play.sh runs it:
+# ./play.sh cleanup          removes Docker resources, keeps your progress and answers
+# ./play.sh cleanup --reset  also deletes progress.txt, work/answers/*.txt and work/data/visits.txt
 set -uo pipefail
 cd "$(dirname "$0")"
 
@@ -16,7 +17,7 @@ if docker image inspect k8s-game/training >/dev/null 2>&1; then
 fi
 
 if [ "${1:-}" = "--reset" ]; then
-    rm -f progress.txt answers/*.txt data/visits.txt
+    rm -f progress.txt work/answers/*.txt work/data/visits.txt
     echo "reset progress, answers and data"
 fi
 
