@@ -35,12 +35,20 @@ Make `curl http://localhost:8080` return the flag, so that the check passes.
 
 ## Inside the play shell
 
-The prompt is `[boss level 0] 2-boss $`. These commands help:
+The prompt is `[boss level 0] 2-boss $`. A dim line above it names the commands you need most.
 
-- `where` shows the goal, the rules, your points and the state of the container.
-- `hint` reveals the next hint for 1 point, after you confirm. `hint 1` shows a hint you already paid for.
-- `restart` removes the container and starts the broken one again.
-- `check` leaves the shell and checks your fix.
+| Short | Long | What it does |
+|---|---|---|
+| `h` | `home` | Clears the screen and shows the start screen again: the goal, the rules, your points and the state of the container. Your earlier output is not lost: scroll up to see it. |
+| | `hint` | Reveals the next hint for 1 point, after you confirm. `hint 1` shows a hint you already paid for. It has no short form: `h` is taken by `home`, and a hint costs a point. |
+| `r` | `restart` | Removes the container and starts the broken one again, after you confirm. |
+| `c` | `check` | Leaves the shell and checks your fix. `exit` does the same. |
+| `q` | `quit` | Quits the game without a check. The container stays as it is, so you can go on later with `./play.sh`. |
+
+Two things to know about the short forms:
+
+- Inside this shell, your own shortcuts with the same names are switched off. For example, `r` means `restart` here, even if it means something else in your normal shell.
+- `c` alone checks your fix. `c` with a folder name changes folder, because `c` is a common shortcut for `cd`.
 
 ## Clean up
 

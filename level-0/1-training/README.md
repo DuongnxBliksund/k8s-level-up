@@ -40,13 +40,25 @@ Training is open book: read `app/` and `scroll/` freely. Run every command of a 
 
 ## Inside the play shell
 
-The prompt shows your place, for example `[move 2/5, step 3/11] work $`. These commands help:
+The prompt shows your place, for example `[move 2/5, step 3/11] work $`. A dim line above it names the commands you need most.
 
-- `where` shows the map of all moves, the task of this move and your folder.
-- `next` shows the next step, `back` the step before. One step is one block of commands with its explanation.
-- `step` shows the current step again. `step 3` jumps to step 3.
-- `try` lists all steps of the move at once, `move` prints the whole move. `try 1` or `move 1` shows an earlier move.
-- `check` leaves the shell and checks the move.
+Every command has a one-letter form:
+
+| Short | Long | What it does |
+|---|---|---|
+| `n` | `next` | Shows the next step. One step is one block of commands with its explanation. |
+| `b` | `back` | Shows the step before. |
+| `s` | `step` | Shows the current step again. `s 3` jumps to step 3. |
+| `h` | `home` | Clears the screen and shows the start screen again: what the move is about, the map of all moves, the task and the commands. Your earlier output is not lost: scroll up to see it. |
+| `t` | `try` | Lists all steps of the move at once. `t 1` shows the steps of move 1. |
+| `m` | `move` | Prints the whole move. `m 1` prints move 1. |
+| `c` | `check` | Leaves the shell and checks the move. `exit` does the same. |
+| `q` | `quit` | Quits the game without a check. Run `play.sh` again to go on later. |
+
+Two things to know about the short forms:
+
+- Inside this shell, your own shortcuts with the same names are switched off. For example, `b` means `back` here, even if it means something else in your normal shell.
+- `c` alone checks the move. `c` with a folder name, such as `c app`, changes folder, because `c` is a common shortcut for `cd`.
 
 ## Clean up
 

@@ -2,9 +2,12 @@
 # Plays the boss of level 0: ./play.sh
 # Starts the broken container if it is not there yet, shows the goal and the rules, opens a
 # shell for you to find and fix the fault, and checks your fix when you type check (or exit).
-# Inside the shell: 'where' shows the goal, the rules and your points, 'hint' reveals the next
-# hint for 1 point ('hint 1' shows one you already paid for), 'restart' starts the fight again
-# from zero, 'check' leaves the shell and runs the check.
+# Inside the shell: 'home' clears the screen and shows the start screen again (the goal, the
+# rules, your points and the commands), 'hint' reveals the next hint for 1 point ('hint 1' shows
+# one you already paid for), 'restart' starts the fight again from zero, 'check' leaves the
+# shell and runs the check, 'q' quits the game without a check. 'where' is another name for
+# 'home'. One-letter forms: h home, r restart, c check, q quit. 'hint' has none, because h is
+# taken by home and a hint costs a point.
 # ./play.sh cleanup [--reset] removes the containers and images of the whole level.
 set -uo pipefail
 cd "$(dirname "$0")"
@@ -78,9 +81,25 @@ panel() {
     echo "Container: $name is ${status:-not there. Type restart to start it}"
     echo "Folder: $PWD"
     echo
-    echo "  where    show this panel again        hint   show the next hint, costs 1 point"
-    echo "  restart  start the fight from zero    check  check your fix (exit does the same)"
+    echo "  h, home     show this start screen again    hint      show the next hint, costs 1 point"
+    echo "  r, restart  start the fight from zero       c, check  check your fix"
+    echo "  q, quit     quit the game without a check"
     echo "------------------------------------------------------------------"
+}
+
+# clear_screen: scrolls what is on the screen up into the terminal's history, so nothing is lost
+clear_screen() {
+    local i n
+    n=$(tput lines 2>/dev/null) || n=50
+    for ((i = 0; i < n; i++)); do echo; done
+    printf '\033[H\033[J'
+}
+
+# home_screen <note>: the start screen. The panel on a cleared screen, then what to do next.
+home_screen() {
+    clear_screen
+    panel
+    echo ">>> $1"
 }
 
 port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; }
@@ -105,17 +124,32 @@ start_boss() {
 # --- Only for play.sh itself ---
 
 rc=$(mktemp)
-trap 'rm -f "$rc"' EXIT
+quit_file=$rc.quit
+trap 'rm -f "$rc" "$quit_file"' EXIT
 
-# open_shell <first line to show under the panel>
+# open_shell <note>: shows the start screen with that note under it, then opens the shell
 open_shell() {
     {
         echo "[ -f ~/.bashrc ] && . ~/.bashrc"
+        # Your own aliases with these names would win over the game's commands, so they are
+        # switched off, in this shell only.
+        echo "unalias h r c q home where hint restart check quit 2>/dev/null"
+        echo "QUIT_FILE='$quit_file'"
         declare -p ROOT name port max hints
-        declare -f hints_used points container_status section wrap panel port_busy start_boss
+        declare -f hints_used points container_status section wrap panel clear_screen home_screen port_busy start_boss
+        printf 'NOTE=%q\n' "$1"
         cat <<'EOF'
-where() { panel; }
+home() { home_screen "$NOTE"; }
+h() { home; }
+where() { home; }
+# q leaves the game without a check. The file tells play.sh that you quit.
+q() { : > "$QUIT_FILE"; exit; }
+quit() { q; }
 check() { exit; }
+# c alone checks your fix. With a folder name it changes folder, because c is a common
+# shortcut for cd.
+c() { if [ $# -eq 0 ]; then check; else cd "$@"; fi; }
+r() { restart; }
 show_hint() {
     echo
     echo "Hint $1 of $hints"
@@ -158,11 +192,11 @@ restart() {
     docker rm -f "$name" >/dev/null 2>&1
     start_boss
 }
-PS1='\[\e[1;31m\][boss level 0]\[\e[0m\] \W \$ '
+# The dim line above the prompt keeps the way back to the start screen in view.
+PS1='\[\e[2m\]h = start screen   hint = help, 1 point   c = check   q = quit\[\e[0m\]\n\[\e[1;31m\][boss level 0]\[\e[0m\] \W \$ '
 EOF
     } > "$rc"
-    panel
-    echo ">>> $1"
+    home_screen "$1"
     bash --rcfile "$rc" -i
 }
 
@@ -171,8 +205,17 @@ EOF
 say="Start with: curl http://localhost:$port"
 while :; do
     open_shell "$say"
+    if [ -e "$quit_file" ]; then
+        echo
+        echo "You left the boss. The container $name stays as it is."
+        echo "Run play.sh again to go on, or './play.sh cleanup' to remove it."
+        exit 0
+    fi
     echo
-    if ./internal/check.sh; then
+    out=$(./internal/check.sh)
+    ok=$?
+    echo "$out"
+    if [ "$ok" -eq 0 ]; then
         grep -q '^boss PASS' internal/progress.txt 2>/dev/null \
             || echo "boss PASS $(date +%F) points $(points)" >> internal/progress.txt
         echo
@@ -183,5 +226,6 @@ while :; do
     echo
     read -rp "Press Enter to go back to the shell, or q to quit: " ans || ans=q
     [ "$ans" = q ] && exit 0
-    say="The check failed. Keep looking, or type hint."
+    # The start screen clears the terminal, so it repeats why the check failed.
+    say="Last check: $(echo "$out" | head -1). Keep looking, or type hint."
 done
