@@ -79,7 +79,6 @@ panel() {
     section Rules | wrap 2 | sed 's/^/  /'
     echo
     echo "Container: $name is ${status:-not there. Type restart to start it}"
-    echo "Folder: $PWD"
     echo
     echo "  h, home     show this start screen again    hint      show the next hint, costs 1 point"
     echo "  r, restart  start the fight from zero       c, check  check your fix"

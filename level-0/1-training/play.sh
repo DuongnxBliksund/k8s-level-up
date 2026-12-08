@@ -123,9 +123,11 @@ panel() {
     echo "Task of move $1:"
     section "$1" Task | wrap 2 | sed 's/^/  /'
     echo
-    echo "Folder: $PWD"
-    [ "$PWD" = "$WORK" ] || echo "  The moves expect $WORK. Go back with: cd $WORK"
-    echo
+    # The folder is named only when you left the one the moves expect.
+    if [ "$PWD" != "$WORK" ]; then
+        echo "You left the folder the moves expect. Go back with: cd $WORK"
+        echo
+    fi
     echo "  n, next   show the next step        t, try    list all steps of the move"
     echo "  b, back   show the step before      m, move   print the whole move"
     echo "  s, step   show this step again      c, check  check the move"
